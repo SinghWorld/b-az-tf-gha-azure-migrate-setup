@@ -1,0 +1,17 @@
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+tenant_id           = "00000000-0000-0000-0000-000000000000"
+client_id           = "00000000-0000-0000-0000-000000000000"
+client_secret       = "replace-me"
+
+location            = "australiaeast"
+resource_group_name = "rg-migrate-lab-aue"
+project_name        = "migrate-vmware-lab"
+utility_storage_account_name = "stmigratelab12345"   # change to something unique
+
+tags = {
+  owner       = "balraj"
+  workload    = "azure-migrate"
+  environment = "lab"
+}
+
+
