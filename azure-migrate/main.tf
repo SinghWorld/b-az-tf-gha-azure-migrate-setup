@@ -1,3 +1,10 @@
+data "azurerm_client_config" "current" {}
+
+import {
+  to = azurerm_resource_provider_registration.migrate
+  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/providers/Microsoft.Migrate"
+}
+
 resource "azurerm_resource_provider_registration" "migrate" {
   name = "Microsoft.Migrate"
 }
@@ -26,7 +33,6 @@ resource "azapi_resource" "migrate_project" {
   name      = var.project_name
   parent_id = azurerm_resource_group.this.id
   location  = azurerm_resource_group.this.location
-  tags      = var.tags
 
   body = {
     properties = {

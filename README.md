@@ -27,6 +27,8 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 - A utility storage account for the project
 - An Azure Migrate project
 
+The `Microsoft.Migrate` registration is imported into Terraform state automatically, so an already-registered provider does not cause a duplicate-create error.
+
 ```mermaid
 flowchart LR
     Bootstrap["Azure CLI + bootstrap.sh"] --> State["Terraform state storage"]
@@ -40,6 +42,7 @@ flowchart LR
 - Terraform **1.6 or newer**
 - An Azure subscription
 - A service principal for Terraform with **Contributor** access to the subscription
+- The Azure CLI identity must be allowed to register resource providers on the subscription.
 - The identity used to run the bootstrap script must be able to create the state resources and assign roles. Typically, this requires **Owner**, or **Contributor** plus **User Access Administrator**, on the relevant scope.
 
 ## Setup
@@ -59,8 +62,6 @@ export ARM_SUBSCRIPTION_ID="<subscription-id>"
 # The bootstrap script requires this name for the service principal to grant access to.
 export SP_CLIENT_ID="$ARM_CLIENT_ID"
 
-# Terraform's Azure providers read this variable for the service principal secret.
-export TF_VAR_client_secret="$ARM_CLIENT_SECRET"
 ```
 
 The `ARM_*` variables do not sign in the Azure CLI. Sign in and select the subscription explicitly. The account used here runs the bootstrap operations and must have the permissions listed above.
@@ -76,7 +77,17 @@ az account set --subscription "$ARM_SUBSCRIPTION_ID"
 
 If you use a separate administrative identity for bootstrap, sign in with that identity instead. Keep `SP_CLIENT_ID` set to the Terraform service principal's application (client) ID.
 
-### 2. Configure Terraform
+### 2. Register the Azure Migrate resource provider
+
+Register the provider with the Azure CLI identity selected above. This operation is safe to repeat; Terraform will automatically import the registration into its state:
+
+```bash
+az provider register --namespace Microsoft.Migrate --wait
+```
+
+The identity must be allowed to register resource providers on the subscription.
+
+### 3. Configure Terraform
 
 From the repository root, enter the Terraform directory and create a local variables file if you do not already have one:
 
@@ -87,17 +98,21 @@ if [ ! -f terraform.tfvars ]; then
 fi
 ```
 
-Edit `terraform.tfvars` with the subscription, tenant, client ID, location, resource group, project name, utility storage account name, and tags for your deployment. The subscription and tenant should match the Azure account you selected above.
+Edit `terraform.tfvars` with the location, resource group, project name, utility storage account name, and tags for your deployment. Tags apply to the resource group and utility storage account; the Azure Migrate project API used here does not accept tags. If you already created this file using an earlier version, remove its `subscription_id`, `tenant_id`, `client_id`, and `client_secret` entries; credentials now come from the exported `ARM_*` variables.
 
-For the client secret, remove the example `client_secret = "replace-me"` line from your local `terraform.tfvars`; the exported `TF_VAR_client_secret` supplies it. Alternatively, set the real secret in that ignored local file. Never commit or share the secret.
+`backend.hcl` and `terraform.tfvars` serve different purposes: `backend.hcl` tells Terraform where and how to store state; `terraform.tfvars` supplies settings for the Azure resources Terraform creates. Provider credentials come from the exported `ARM_*` environment variables, not from either file.
 
 The utility storage account name must be globally unique and contain only lowercase letters and digits.
 
-### 3. Create the Terraform state backend
+### 4. Create the Terraform state backend
 
-Run the bootstrap script from inside `azure-migrate`. It writes `backend.hcl` to the current directory:
+Run the bootstrap script from the repository root or from inside `azure-migrate`. It always writes the backend configuration to `azure-migrate/backend.hcl`:
 
 ```bash
+# From the repository root:
+bash azure-migrate/scripts/bootstrap.sh
+
+# Or, from inside azure-migrate:
 bash scripts/bootstrap.sh
 ```
 
@@ -109,9 +124,9 @@ export SP_CLIENT_ID="$ARM_CLIENT_ID"
 
 Optional bootstrap settings can be supplied as environment variables: `LOCATION` (default `australiaeast`), `RG_NAME` (default `rg-tfstate-aue`), `SA_NAME` (generated if omitted), and `CONTAINER` (default `tfstate`). The storage account name must be globally unique.
 
-### 4. Initialize, review, and apply
+### 5. Initialize, review, and apply
 
-Still in `azure-migrate`, initialize Terraform with the generated backend configuration:
+From inside `azure-migrate`, initialize Terraform with the generated backend configuration:
 
 ```bash
 terraform init -backend-config=backend.hcl
@@ -120,6 +135,18 @@ terraform apply
 ```
 
 Review the plan before confirming `terraform apply`.
+
+If an apply is interrupted by a connection reset, inspect both Terraform state and Azure before retrying. A request may have created a resource even if Terraform did not receive its response. If the resource group exists in Azure but is missing from state, import it before applying again:
+
+```bash
+terraform state list
+az group show --name rg-migrate-lab-aue
+terraform import azurerm_resource_group.this \
+  "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/rg-migrate-lab-aue"
+terraform plan
+```
+
+Use your configured resource group name instead of `rg-migrate-lab-aue` if it differs. Do not delete the remote state to recover from a failed apply.
 
 ## After deployment
 

@@ -1,24 +1,3 @@
-variable "subscription_id" {
-  type        = string
-  description = "Azure subscription ID"
-}
-
-variable "tenant_id" {
-  type        = string
-  description = "Entra tenant ID"
-}
-
-variable "client_id" {
-  type        = string
-  description = "Service principal application (client) ID"
-}
-
-variable "client_secret" {
-  type        = string
-  description = "Service principal secret"
-  sensitive   = true
-}
-
 variable "location" {
   type        = string
   description = "Azure region for the RG and project"
@@ -36,7 +15,7 @@ variable "project_name" {
 
 variable "tags" {
   type        = map(string)
-  description = "Tags applied to all resources"
+  description = "Tags applied to the resource group and utility storage account"
   default     = {}
 }
 

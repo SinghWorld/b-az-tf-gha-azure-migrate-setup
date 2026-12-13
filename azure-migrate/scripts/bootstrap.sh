@@ -2,6 +2,10 @@
 # Creates the RG + storage account that holds Terraform state.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+TERRAFORM_DIR="$(dirname "$SCRIPT_DIR")"
+BACKEND_FILE="$TERRAFORM_DIR/backend.hcl"
+
 LOCATION="${LOCATION:-australiaeast}"
 RG_NAME="${RG_NAME:-rg-tfstate-aue}"
 SA_NAME="${SA_NAME:-sttfstate${RANDOM}${RANDOM}}"   # must be globally unique
@@ -31,7 +35,7 @@ SA_ID=$(az storage account show -n "$SA_NAME" -g "$RG_NAME" --query id -o tsv)
 az role assignment create --assignee "$SP_CLIENT_ID" \
   --role "Storage Blob Data Contributor" --scope "$SA_ID" -o none
 
-cat > backend.hcl <<EOF
+cat > "$BACKEND_FILE" <<EOF
 resource_group_name  = "$RG_NAME"
 storage_account_name = "$SA_NAME"
 container_name       = "$CONTAINER"
@@ -42,4 +46,4 @@ tenant_id            = "$TENANT_ID"
 client_id            = "$SP_CLIENT_ID"
 EOF
 
-echo "Done. backend.hcl written. Storage account: $SA_NAME"
+echo "Done. $BACKEND_FILE written. Storage account: $SA_NAME"
