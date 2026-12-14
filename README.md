@@ -11,6 +11,26 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 
 > The AWS badge is included as a platform icon only. This configuration provisions Azure resources; it does not use AWS.
 
+
+## Project Structure
+
+```sh
+/home/dc-ops/b-az-tf-gha-azure-migrate-setup/
+├── README.md                      # Comprehensive documentation
+├── azure-migrate/
+│   ├── main.tf                    # Azure resources (RG, storage, Migrate project)
+│   ├── variables.tf               # Input variables
+│   ├── provider.tf                # Terraform config + providers
+│   ├── terraform.tfvars           # Local values (gitignored)
+│   ├── terraform.tfvars.example   # Template for tfvars
+│   ├── backend.hcl                # Remote state config (gitignored)
+│   ├── .gitignore                 # Ignores sensitive files
+│   ├── .terraform.lock.hcl        # Provider lock file
+│   └── scripts/
+│       ├── bootstrap.sh           # Creates state backend + registers provider
+│       └── destroy-bootstrap.sh   # Cleans up bootstrap resources
+```
+
 ## What this provisions
 
 **Bootstrap** (`scripts/bootstrap.sh`):
