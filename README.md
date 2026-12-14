@@ -165,13 +165,19 @@ From `azure-migrate`, destroy the project resources:
 terraform destroy
 ```
 
-If you no longer need the Terraform state, delete its resource group **only after** you have finished using the state:
+After `terraform destroy`, you can remove the bootstrap storage account with the guarded cleanup script. This permanently deletes the remote Terraform state and container, so back up anything you need first. The script reads resource details from `backend.hcl`, verifies the selected subscription, and requires typed confirmation. By default, it leaves the resource group in place:
 
 ```bash
-az group delete --name rg-tfstate-aue
+bash scripts/destroy-bootstrap.sh
 ```
 
-If you set a custom `RG_NAME` during bootstrap, use that name instead.
+To also delete the resource group, use `--delete-resource-group`. The script only allows this if the group contains no resources besides the bootstrap storage account:
+
+```bash
+bash scripts/destroy-bootstrap.sh --delete-resource-group
+```
+
+Do not delete the backend while Terraform still needs its state. Keep or remove the local `backend.hcl` as appropriate after cleanup.
 
 ## Security notes
 
