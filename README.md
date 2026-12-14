@@ -22,12 +22,11 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 
 **Terraform**:
 
-- The `Microsoft.Migrate` resource provider registration
 - A resource group for the Azure Migrate project
 - A utility storage account for the project
 - An Azure Migrate project
 
-The `Microsoft.Migrate` registration is imported into Terraform state automatically, so an already-registered provider does not cause a duplicate-create error.
+The bootstrap script registers the `Microsoft.Migrate` resource provider with Azure CLI before creating the state backend. Terraform does not try to create or import this subscription-level registration.
 
 ```mermaid
 flowchart LR
@@ -39,11 +38,10 @@ flowchart LR
 ## Requirements
 
 - Azure CLI and Bash (Git Bash, WSL, or another Bash environment)
-- Terraform **1.6 or newer**
+- Terraform **1.15 or newer**
 - An Azure subscription
 - A service principal for Terraform with **Contributor** access to the subscription
-- The Azure CLI identity must be allowed to register resource providers on the subscription.
-- The identity used to run the bootstrap script must be able to create the state resources and assign roles. Typically, this requires **Owner**, or **Contributor** plus **User Access Administrator**, on the relevant scope.
+- The Azure CLI identity must be allowed to register resource providers, create the state backend resources, and assign roles. Typically, this requires **Owner**, or **Contributor** plus **User Access Administrator**, on the relevant scope.
 
 ## Setup
 
@@ -77,17 +75,7 @@ az account set --subscription "$ARM_SUBSCRIPTION_ID"
 
 If you use a separate administrative identity for bootstrap, sign in with that identity instead. Keep `SP_CLIENT_ID` set to the Terraform service principal's application (client) ID.
 
-### 2. Register the Azure Migrate resource provider
-
-Register the provider with the Azure CLI identity selected above. This operation is safe to repeat; Terraform will automatically import the registration into its state:
-
-```bash
-az provider register --namespace Microsoft.Migrate --wait
-```
-
-The identity must be allowed to register resource providers on the subscription.
-
-### 3. Configure Terraform
+### 2. Configure Terraform
 
 From the repository root, enter the Terraform directory and create a local variables file if you do not already have one:
 
@@ -104,9 +92,9 @@ Edit `terraform.tfvars` with the location, resource group, project name, utility
 
 The utility storage account name must be globally unique and contain only lowercase letters and digits.
 
-### 4. Create the Terraform state backend
+### 3. Create the Terraform state backend
 
-Run the bootstrap script from the repository root or from inside `azure-migrate`. It always writes the backend configuration to `azure-migrate/backend.hcl`:
+Run the bootstrap script from the repository root or from inside `azure-migrate`. It registers `Microsoft.Migrate` (safe to repeat), creates the state backend, and writes the backend configuration to `azure-migrate/backend.hcl`:
 
 ```bash
 # From the repository root:
@@ -124,29 +112,21 @@ export SP_CLIENT_ID="$ARM_CLIENT_ID"
 
 Optional bootstrap settings can be supplied as environment variables: `LOCATION` (default `australiaeast`), `RG_NAME` (default `rg-tfstate-aue`), `SA_NAME` (generated if omitted), and `CONTAINER` (default `tfstate`). The storage account name must be globally unique.
 
-### 5. Initialize, review, and apply
+### 4. Initialize, review, and apply
 
 From inside `azure-migrate`, initialize Terraform with the generated backend configuration:
 
 ```bash
-terraform init -backend-config=backend.hcl
+terraform init -reconfigure -backend-config=backend.hcl
 terraform plan
 terraform apply
 ```
 
+For a fresh setup or when intentionally switching to this backend without migrating old state, pass **both** `-reconfigure` and `-backend-config=backend.hcl`. Do not run `terraform init -reconfigure` by itself: Terraform then has no backend values and prompts for them. `-reconfigure` does not migrate state.
+
 Review the plan before confirming `terraform apply`.
 
-If an apply is interrupted by a connection reset, inspect both Terraform state and Azure before retrying. A request may have created a resource even if Terraform did not receive its response. If the resource group exists in Azure but is missing from state, import it before applying again:
-
-```bash
-terraform state list
-az group show --name rg-migrate-lab-aue
-terraform import azurerm_resource_group.this \
-  "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/rg-migrate-lab-aue"
-terraform plan
-```
-
-Use your configured resource group name instead of `rg-migrate-lab-aue` if it differs. Do not delete the remote state to recover from a failed apply.
+`terraform init` needs network and DNS access to both `registry.terraform.io` (provider downloads) and the Azure Blob endpoint in `backend.hcl` (remote state). DNS lookup failures for either host must be resolved on the machine or network before initialization can complete; they are not fixed by changing Terraform configuration.
 
 ## After deployment
 

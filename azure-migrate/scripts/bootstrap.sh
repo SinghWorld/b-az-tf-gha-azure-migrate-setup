@@ -16,6 +16,9 @@ az account show >/dev/null 2>&1 || { echo "Run 'az login' first."; exit 1; }
 SUB_ID=$(az account show --query id -o tsv)
 TENANT_ID=$(az account show --query tenantId -o tsv)
 
+echo "Registering Microsoft.Migrate resource provider..."
+az provider register --namespace Microsoft.Migrate --wait
+
 echo "Creating resource group $RG_NAME..."
 az group create -n "$RG_NAME" -l "$LOCATION" -o none
 
@@ -32,8 +35,17 @@ az storage container-rm create --storage-account "$SA_NAME" -n "$CONTAINER" -o n
 
 echo "Granting the service principal blob access..."
 SA_ID=$(az storage account show -n "$SA_NAME" -g "$RG_NAME" --query id -o tsv)
-az role assignment create --assignee "$SP_CLIENT_ID" \
-  --role "Storage Blob Data Contributor" --scope "$SA_ID" -o none
+ROLE_ASSIGNMENT_ID=$(az role assignment list \
+  --assignee "$SP_CLIENT_ID" \
+  --scope "$SA_ID" \
+  --query "[?roleDefinitionName=='Storage Blob Data Contributor'].id | [0]" \
+  -o tsv)
+if [[ -z "$ROLE_ASSIGNMENT_ID" || "$ROLE_ASSIGNMENT_ID" == "None" ]]; then
+  az role assignment create --assignee "$SP_CLIENT_ID" \
+    --role "Storage Blob Data Contributor" --scope "$SA_ID" -o none
+else
+  echo "Blob access role assignment already exists."
+fi
 
 cat > "$BACKEND_FILE" <<EOF
 resource_group_name  = "$RG_NAME"

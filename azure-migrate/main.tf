@@ -1,14 +1,3 @@
-data "azurerm_client_config" "current" {}
-
-import {
-  to = azurerm_resource_provider_registration.migrate
-  id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/providers/Microsoft.Migrate"
-}
-
-resource "azurerm_resource_provider_registration" "migrate" {
-  name = "Microsoft.Migrate"
-}
-
 resource "azurerm_resource_group" "this" {
   name     = var.resource_group_name
   location = var.location
@@ -40,8 +29,6 @@ resource "azapi_resource" "migrate_project" {
       utilityStorageAccountId = azurerm_storage_account.utility.id
     }
   }
-
-  depends_on = [azurerm_resource_provider_registration.migrate]
 }
 
 output "project_id" {
