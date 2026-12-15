@@ -32,3 +32,8 @@ output "migrate_project_location" {
   description = "Location of the Azure Migrate project"
   value       = azapi_resource.migrate_project.location
 }
+
+output "migrate_project_principal_id" {
+  description = "System-assigned managed identity principal ID for the Azure Migrate project"
+  value       = azapi_resource.migrate_project.identity[0].principal_id
+}

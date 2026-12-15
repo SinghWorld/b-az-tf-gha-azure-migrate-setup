@@ -14,7 +14,11 @@ resource "azurerm_storage_account" "utility" {
   min_tls_version                 = "TLS1_2"
   https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = false
-  tags                            = var.tags
+  public_network_access_enabled   = true
+  network_rules {
+    default_action = "Allow"
+  }
+  tags = var.tags
 }
 
 resource "azapi_resource" "migrate_project" {
@@ -23,10 +27,26 @@ resource "azapi_resource" "migrate_project" {
   parent_id = azurerm_resource_group.this.id
   location  = azurerm_resource_group.this.location
 
+  identity {
+    type = "SystemAssigned"
+  }
+
+  # The published Microsoft.Migrate schema omits the identity field exposed by
+  # portal-created projects, so allow Azure to validate this resource payload.
+  schema_validation_enabled = false
+
   body = {
     properties = {
       publicNetworkAccess     = "Enabled"
       utilityStorageAccountId = azurerm_storage_account.utility.id
     }
   }
+}
+
+resource "azurerm_role_assignment" "migrate_project_storage" {
+  scope                            = azurerm_storage_account.utility.id
+  role_definition_name             = "Storage Blob Data Contributor"
+  principal_id                     = azapi_resource.migrate_project.identity[0].principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
 }
