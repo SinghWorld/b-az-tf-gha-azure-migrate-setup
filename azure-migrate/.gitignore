@@ -13,7 +13,7 @@ terraform.tfvars
 backend.hcl
 .terraform/
 *.tfstate*
-
+.terraform.lock.hcl
 
 # IDE
 .vscode/
