@@ -27,7 +27,7 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 │   ├── .gitignore                 # Ignores sensitive files
 │   ├── .terraform.lock.hcl        # Provider lock file
 │   └── scripts/
-│       ├── bootstrap.sh           # Creates state backend + registers provider
+│       ├── bootstrap.sh           # Registers Azure Migrate providers + creates state backend
 │       └── destroy-bootstrap.sh   # Cleans up bootstrap resources
 ```
 
@@ -43,10 +43,15 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 **Terraform**:
 
 - A resource group for the Azure Migrate project
-- A utility storage account for the project
-- An Azure Migrate project
+- A utility storage account for the project artifact store
+- An Azure Migrate project with a system-assigned managed identity
+- `Storage Blob Data Contributor` access for the project identity on its utility storage account
 
-The bootstrap script registers the `Microsoft.Migrate` resource provider with Azure CLI before creating the state backend. Terraform does not try to create or import this subscription-level registration.
+The bootstrap script registers the `Microsoft.OffAzure` and `Microsoft.Migrate` resource providers with Azure CLI before creating the state backend. This avoids waiting for first-time registration during Azure Migrate discovery setup. Terraform does not try to create or import these subscription-level registrations.
+
+The project identity and storage role assignment are separate from the service principal used by Terraform. The storage account has its public endpoint enabled with network rules allowing access; blob public/anonymous access remains disabled. Restrict its network rules only after confirming the Azure Migrate service can reach it through the chosen network configuration.
+
+The published Microsoft.Migrate API schema does not describe the identity field shown for portal-created projects. Schema validation is therefore disabled only on the project resource so Azure can validate that field at apply time. Confirm that apply reports a project principal ID and that the storage role assignment succeeds; Terraform validation alone cannot verify Azure accepts this undocumented field.
 
 ```mermaid
 flowchart LR
@@ -60,7 +65,7 @@ flowchart LR
 - Azure CLI and Bash (Git Bash, WSL, or another Bash environment)
 - Terraform **1.15 or newer**
 - An Azure subscription
-- A service principal for Terraform with **Contributor** access to the subscription
+- A service principal for Terraform with **Contributor** access to create resources and **User Access Administrator** (or **Owner**) on the utility storage account scope to grant the project identity its blob role
 - The Azure CLI identity must be allowed to register resource providers, create the state backend resources, and assign roles. Typically, this requires **Owner**, or **Contributor** plus **User Access Administrator**, on the relevant scope.
 
 ## Setup
@@ -114,7 +119,7 @@ The utility storage account name must be globally unique and contain only lowerc
 
 ### 3. Create the Terraform state backend
 
-Run the bootstrap script from the repository root or from inside `azure-migrate`. It registers `Microsoft.Migrate` (safe to repeat), creates the state backend, and writes the backend configuration to `azure-migrate/backend.hcl`:
+Run the bootstrap script from the repository root or from inside `azure-migrate`. It registers `Microsoft.OffAzure` and `Microsoft.Migrate` (safe to repeat), creates the state backend, and writes the backend configuration to `azure-migrate/backend.hcl`:
 
 ```bash
 # From the repository root:

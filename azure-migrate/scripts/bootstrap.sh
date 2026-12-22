@@ -16,6 +16,9 @@ az account show >/dev/null 2>&1 || { echo "Run 'az login' first."; exit 1; }
 SUB_ID=$(az account show --query id -o tsv)
 TENANT_ID=$(az account show --query tenantId -o tsv)
 
+echo "Registering Microsoft.OffAzure resource provider..."
+az provider register --namespace Microsoft.OffAzure --wait
+
 echo "Registering Microsoft.Migrate resource provider..."
 az provider register --namespace Microsoft.Migrate --wait
 
