@@ -27,7 +27,7 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 │   ├── .gitignore                 # Ignores sensitive files
 │   ├── .terraform.lock.hcl        # Provider lock file
 │   └── scripts/
-│       ├── bootstrap.sh           # Creates state backend + registers provider
+│       ├── bootstrap.sh           # Registers Azure Migrate providers + creates state backend
 │       └── destroy-bootstrap.sh   # Cleans up bootstrap resources
 ```
 
@@ -47,7 +47,7 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 - An Azure Migrate project with a system-assigned managed identity
 - `Storage Blob Data Contributor` access for the project identity on its utility storage account
 
-The bootstrap script registers the `Microsoft.Migrate` resource provider with Azure CLI before creating the state backend. Terraform does not try to create or import this subscription-level registration.
+The bootstrap script registers the `Microsoft.OffAzure` and `Microsoft.Migrate` resource providers with Azure CLI before creating the state backend. This avoids waiting for first-time registration during Azure Migrate discovery setup. Terraform does not try to create or import these subscription-level registrations.
 
 The project identity and storage role assignment are separate from the service principal used by Terraform. The storage account has its public endpoint enabled with network rules allowing access; blob public/anonymous access remains disabled. Restrict its network rules only after confirming the Azure Migrate service can reach it through the chosen network configuration.
 
@@ -119,7 +119,7 @@ The utility storage account name must be globally unique and contain only lowerc
 
 ### 3. Create the Terraform state backend
 
-Run the bootstrap script from the repository root or from inside `azure-migrate`. It registers `Microsoft.Migrate` (safe to repeat), creates the state backend, and writes the backend configuration to `azure-migrate/backend.hcl`:
+Run the bootstrap script from the repository root or from inside `azure-migrate`. It registers `Microsoft.OffAzure` and `Microsoft.Migrate` (safe to repeat), creates the state backend, and writes the backend configuration to `azure-migrate/backend.hcl`:
 
 ```bash
 # From the repository root:
