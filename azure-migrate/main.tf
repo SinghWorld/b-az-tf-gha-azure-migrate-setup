@@ -15,10 +15,7 @@ resource "azurerm_storage_account" "utility" {
   https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = false
   public_network_access_enabled   = true
-  network_rules {
-    default_action = "Allow"
-  }
-  tags = var.tags
+  tags                            = var.tags
 }
 
 resource "azapi_resource" "migrate_project" {
@@ -44,6 +41,7 @@ resource "azapi_resource" "migrate_project" {
 }
 
 resource "azurerm_role_assignment" "migrate_project_storage" {
+  name                             = uuidv5("url", "${azurerm_storage_account.utility.id}/${azapi_resource.migrate_project.identity[0].principal_id}/Storage Blob Data Contributor")
   scope                            = azurerm_storage_account.utility.id
   role_definition_name             = "Storage Blob Data Contributor"
   principal_id                     = azapi_resource.migrate_project.identity[0].principal_id
