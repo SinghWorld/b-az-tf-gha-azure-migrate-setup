@@ -49,7 +49,7 @@ Provision an Azure Migrate project and its supporting resources with Terraform. 
 
 The bootstrap script registers the `Microsoft.OffAzure` and `Microsoft.Migrate` resource providers with Azure CLI before creating the state backend. This avoids waiting for first-time registration during Azure Migrate discovery setup. Terraform does not try to create or import these subscription-level registrations.
 
-The project identity and storage role assignment are separate from the service principal used by Terraform. The storage account has its public endpoint enabled with network rules allowing access; blob public/anonymous access remains disabled. Restrict its network rules only after confirming the Azure Migrate service can reach it through the chosen network configuration.
+The project identity and storage role assignment are separate from the service principal used by Terraform. The storage account has its public endpoint enabled and uses Azure's default network access (all networks); blob public/anonymous access remains disabled. Add network restrictions only after confirming the Azure Migrate service can reach it through the chosen network configuration.
 
 The published Microsoft.Migrate API schema does not describe the identity field shown for portal-created projects. Schema validation is therefore disabled only on the project resource so Azure can validate that field at apply time. Confirm that apply reports a project principal ID and that the storage role assignment succeeds; Terraform validation alone cannot verify Azure accepts this undocumented field.
 
